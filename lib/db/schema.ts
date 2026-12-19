@@ -178,6 +178,8 @@ export const bills = pgTable(
     /** the member's points just before and just after this bill (null on bills without a member) */
     loyaltyPrev: integer("loyalty_prev"),
     loyaltyBalance: integer("loyalty_balance"),
+    /** times the bill was held in Billing before it was saved (0 = never held) */
+    holds: integer("holds").notNull().default(0),
     createdAt: ms("created_at").notNull(),
   },
   (t) => [uniqueIndex("bills_invoice_uq").on(t.invoiceNo), index("bills_created_idx").on(t.createdAt)],
@@ -246,6 +248,19 @@ export const expenses = pgTable(
   },
   (t) => [index("expenses_date_idx").on(t.expenseDate)],
 );
+
+/** Bills parked with Hold in Billing. `draft` is the Billing screen (items, customer, discounts) to resume from. */
+export const heldBills = pgTable("held_bills", {
+  id: text("id").primaryKey(),
+  customerName: text("customer_name").notNull().default(""),
+  customerPhone: text("customer_phone").notNull().default(""),
+  total: money("total").notNull().default(0),
+  itemCount: integer("item_count").notNull().default(0),
+  holds: integer("holds").notNull().default(1),
+  draft: jsonb("draft").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: ms("created_at").notNull(),
+  updatedAt: ms("updated_at").notNull(),
+});
 
 /** Changes staff ask for that the admin must approve before they take effect. */
 export const approvalRequests = pgTable(

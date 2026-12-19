@@ -4,7 +4,7 @@ import { code, uid } from "./seed";
 import { TZ, checkCoupon, computeBill, round2, shopToday } from "./money";
 import { hashPassword } from "./auth";
 import { db, type Db, type Tx } from "./db";
-import { batches, bills, coupons, expenseCategories, expenses, ingredientMoves, ingredients, meta, orders, products, recipes, sessions, settings, staffUsers, stockMovements, supplierInvoices, suppliers, approvalRequests, loyaltyCustomers, birthdays, birthdayConfig, loyaltyRewards, loyaltyCampaigns, loyaltyVouchers, giftOffers, productCategories } from "./db/schema";
+import { batches, bills, coupons, expenseCategories, expenses, ingredientMoves, ingredients, meta, orders, products, recipes, sessions, settings, staffUsers, stockMovements, supplierInvoices, suppliers, approvalRequests, heldBills, loyaltyCustomers, birthdays, birthdayConfig, loyaltyRewards, loyaltyCampaigns, loyaltyVouchers, giftOffers, productCategories } from "./db/schema";
 import * as L from "./loyalty/server";
 import { pointsPerUnit } from "./loyalty/engine";
 import type { LoyaltyConfig } from "./loyalty/config";
@@ -383,7 +383,7 @@ async function birthdayConfigOf(q: Db | Tx): Promise<BirthdayConfig> {
 }
 
 export async function adminState(): Promise<AdminState> {
-  const [m, st, prods, sess, ords, bls, cps, us, exps, ecats, ings, btchs, rcps, sups, supInvs, apprs, lc, pcats, bdays, bcfg] = await Promise.all([
+  const [m, st, prods, sess, ords, bls, cps, us, exps, ecats, ings, btchs, rcps, sups, supInvs, apprs, lc, pcats, bdays, bcfg, held] = await Promise.all([
     db.select().from(meta).where(eq(meta.id, 1)),
     db.select().from(settings).where(eq(settings.id, 1)),
     db.select().from(products).orderBy(asc(products.createdAt), asc(products.id)),
@@ -404,8 +404,10 @@ export async function adminState(): Promise<AdminState> {
     db.select().from(productCategories).orderBy(asc(productCategories.createdAt)),
     db.select().from(birthdays).orderBy(asc(birthdays.name)),
     birthdayConfigOf(db),
+    db.select().from(heldBills).orderBy(asc(heldBills.createdAt), asc(heldBills.id)),
   ]);
   return {
+    held,
     birthdays: bdays,
     birthdayConfig: bcfg,
     version: m[0]?.version ?? 0,
@@ -998,6 +1000,7 @@ async function createBill(tx: Tx, a: Args, actor = "admin"): Promise<Bill> {
       invoiceNo,
       source,
       sessionId: s?.id ?? null,
+      holds: Math.min(99, Math.max(0, Math.floor(num(a.holds)) || 0)),
       customerName: str(a.customerName, 60) || s?.customerName || (source === "counter" ? "Walk-in customer" : ""),
       customerPhone: phone || s?.customerPhone || "",
       items,
@@ -1833,6 +1836,32 @@ export async function runOp(tx: Tx, op: string, a: Args, role: string): Promise<
       /* ---------- billing ---------- */
       case "bill.create":
         return createBill(tx, a, role);
+      /* ---------- bills on hold ---------- */
+      case "held.save": {
+        const draft = a.draft && typeof a.draft === "object" && !Array.isArray(a.draft) ? (a.draft as Record<string, unknown>) : null;
+        if (!draft) throw new ApiError("Nothing to hold.");
+        if (JSON.stringify(draft).length > 60000) throw new ApiError("This bill is too large to hold.");
+        const fields = {
+          customerName: str(a.customerName, 60),
+          customerPhone: str(a.customerPhone, 14),
+          total: Math.max(0, round2(num(a.total) || 0)),
+          itemCount: Math.max(0, Math.floor(num(a.itemCount)) || 0),
+          holds: Math.min(99, Math.max(1, Math.floor(num(a.holds)) || 1)),
+          draft,
+          updatedAt: now,
+        };
+        const was = id ? await first(tx.select({ id: heldBills.id }).from(heldBills).where(eq(heldBills.id, id))) : null;
+        if (was) {
+          const [x] = await tx.update(heldBills).set(fields).where(eq(heldBills.id, id)).returning();
+          return x;
+        }
+        const [x] = await tx.insert(heldBills).values({ id: uid(), ...fields, createdAt: now }).returning();
+        return x;
+      }
+      case "held.delete": {
+        await tx.delete(heldBills).where(eq(heldBills.id, id));
+        return null;
+      }
       case "bill.delete": {
         const b = await must(tx.select().from(bills).where(eq(bills.id, id)), "Bill");
         // a completed bill still counts — put its stock and coupon use back, same as a void

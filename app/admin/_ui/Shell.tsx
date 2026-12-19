@@ -14,6 +14,7 @@ type Nav = { href: string; label: string; icon: IconName; roles: ("admin" | "sta
    (billing, orders, open tabs, inventory) plus the kitchen queue when it's on. */
 const NAV: Nav[] = [
   { href: "/admin/billing", label: "Billing", icon: "billing", roles: ["admin", "staff"] },
+  { href: "/admin/held", label: "Held bills", icon: "clock", roles: ["admin", "staff"] },
   { href: "/admin/orders", label: "Orders", icon: "orders", roles: ["admin", "staff"] },
   { href: "/admin/analytics", label: "Analytics", icon: "chart", roles: ["admin"] },
   { href: "/admin", label: "KOT", icon: "kitchen", roles: ["admin", "staff"], hideWhen: (s) => s.walkInsOnly || !s.orderingEnabled },
@@ -243,6 +244,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">{kitchenPending}</span>
     ) : null,
     "/admin/billing": billReq ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950">{billReq}</span> : null,
+    "/admin/held": s.held.length ? <span title="Bills on hold" className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-400">{s.held.length}</span> : null,
     "/admin/inventory": low ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-700">{low}</span> : null,
   };
 
