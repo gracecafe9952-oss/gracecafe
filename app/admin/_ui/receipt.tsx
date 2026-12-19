@@ -92,6 +92,47 @@ export function Receipt({ b: bill, shop, details, fmt = DEFAULT_FORMAT, showLoya
   );
 }
 
+/** A quick slip: the logo, who it's for and the ticked items with their prices. Not a bill: no invoice number, date,
+    address, tax or totals. For the kitchen, or to note what was ordered under a name. */
+export function Slip({ shop, logo, name, phone, items, fmt = DEFAULT_FORMAT }: { shop: string; logo?: string; name: string; phone: string; items: { name: string; qty: number; price: number }[]; fmt?: PrintFormat }) {
+  const roll = fmt.kind === "thermal" ? fmt.roll : 3;
+  const who = [name.trim(), phone.trim()].filter(Boolean);
+  return (
+    <>
+      <style>{pageCss({ kind: "thermal", roll })}</style>
+      <div className={`rcpt rcpt--${roll}`} style={{ width: `${ROLL_MM[roll][1]}mm` }}>
+        {!logo || logo === "/logo.png" ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/invoice-logo-bw.png" alt={shop} style={{ width: "100%", height: "auto", margin: "0 auto 4px", display: "block", imageRendering: "pixelated" }} />
+            <h1 style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>{shop}</h1>
+          </>
+        ) : (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo} alt="" style={{ height: 44, width: "auto", maxWidth: "100%", objectFit: "contain", margin: "0 auto 4px", display: "block" }} />
+            <h1>{shop}</h1>
+          </>
+        )}
+        {who.length > 0 && (
+          <>
+            <hr />
+            {who.map((w, i) => <div key={i}>{w}</div>)}
+          </>
+        )}
+        <hr />
+        {items.map((i, k) => (
+          <div className="row" key={k}>
+            <span>{i.qty > 1 ? `${i.qty} × ` : ""}{i.name}</span>
+            <span>{rupee(i.qty * i.price)}</span>
+          </div>
+        ))}
+        <hr />
+      </div>
+    </>
+  );
+}
+
 /** Full-page invoice for A3 / A4 / A5 — the same layout as the invoice page (header, billed to, items, amount in words,
     totals, signature), scaled by the paper size. */
 function Sheet({ b, shop, logo, details, size }: { b: Bill; shop: string; logo?: string; details?: ShopDetails; size: "A3" | "A4" | "A5" }) {

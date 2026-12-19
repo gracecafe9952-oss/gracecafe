@@ -7,7 +7,7 @@ import { checkCoupon, computeBill, couponStatus, mergeItems, round2, rupee, shop
 import { useAdmin, whoIs, type FloorTab } from "./Store";
 import Catalog from "./Catalog";
 import PrintModal from "./PrintModal";
-import { Receipt, billText, parseFormat, waLink, type PrintFormat } from "./receipt";
+import { Receipt, Slip, billText, parseFormat, waLink, type PrintFormat } from "./receipt";
 import { Badge, Btn, Icon, Modal, WaIcon, cx, fmtTime, ago } from "./kit";
 import { UpiQrCard } from "./UpiQrCard";
 import { pointsPerUnit } from "@/lib/loyalty/engine";
@@ -108,6 +108,7 @@ export default function BillingPage({ sessionId, resumeId }: { sessionId?: strin
   // an active loyalty member decides which audience of coupons applies
   const member = loyal.lk?.customer?.status === "active";
 
+  const [ticked, setTicked] = useState<number[]>([]); // lines ticked for a quick slip (Print slip), not part of the bill
   const [holds, setHolds] = useState(d?.holds ?? 0); // times this bill has been put on hold, kept for the admin's records only, never printed
   const [heldId, setHeldId] = useState<string | null>(d?.heldId ?? null); // the held record this bill was resumed from
 
@@ -149,6 +150,7 @@ export default function BillingPage({ sessionId, resumeId }: { sessionId?: strin
     setAddedGifts([]);
     setHeldId(null);
     setHolds(0);
+    setTicked([]);
     if (!keepMode) setMode("counter");
   };
 
@@ -266,6 +268,13 @@ export default function BillingPage({ sessionId, resumeId }: { sessionId?: strin
      Hold parks this bill on the server (so it survives a refresh and shows on every counter) and clears the screen for
      the next customer. Resuming brings it back as an ordinary bill, billed whole. */
   const filledLines = lines.filter(filled);
+  /* Print slip: a bare slip of the ticked items (name, phone, items and prices; no invoice number or totals).
+     Nothing is saved and the bill itself is untouched. */
+  const slipLines = filledLines.filter((l) => ticked.includes(l.key));
+  const printSlip = () => {
+    if (!slipLines.length) return;
+    print(<Slip shop={shop} logo={s.settings.logoUrl} name={name} phone={phone} items={slipLines.map((l) => ({ name: l.name.trim() || "Item", qty: l.qty, price: Number(l.price) || 0 }))} fmt={parseFormat(s.settings.printFormat)} />);
+  };
   const holdNow = async (): Promise<boolean> => {
     if (!filledLines.length || busy) return false;
     const draft: HeldDraft = { lines: filledLines, name, phone, coupon, mType, mVal, extra, isGst };
@@ -493,6 +502,14 @@ export default function BillingPage({ sessionId, resumeId }: { sessionId?: strin
             <div className="space-y-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
               {lines.map((l) => (
                 <div key={l.key} className="flex flex-wrap items-center gap-2 border-b border-slate-200/70 pb-2 last:border-0 last:pb-0 sm:flex-nowrap">
+                  <input
+                    type="checkbox"
+                    className="h-5 w-5 shrink-0 cursor-pointer accent-slate-800"
+                    checked={ticked.includes(l.key)}
+                    onChange={(e) => setTicked((t) => (e.target.checked ? [...t, l.key] : t.filter((k) => k !== l.key)))}
+                    aria-label="Tick to print this item on a slip"
+                    title="Tick to include on the printed slip"
+                  />
                   <input
                     className="h-10 min-w-[180px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-[14px] outline-none transition placeholder:text-slate-400 sm:min-w-0 focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
                     placeholder="Item name / description…"
@@ -844,7 +861,10 @@ export default function BillingPage({ sessionId, resumeId }: { sessionId?: strin
             {problems.length > 0 && (items.length > 0 || mode === "tab") && <p className="rounded-xl bg-slate-50 px-3 py-2 text-[12.5px] text-slate-600">{problems[0]}</p>}
 
             <div className="space-y-2">
-              <div className={cx("grid gap-2", mode === "counter" && "grid-cols-[auto_1fr]")}>
+              <div className={cx("grid gap-2", mode === "counter" ? "grid-cols-[auto_auto_1fr]" : "grid-cols-[auto_1fr]")}>
+                <Btn size="lg" icon="print" disabled={!slipLines.length} onClick={printSlip} className="uppercase" title="Tick items, then print a quick slip of just those: no invoice number">
+                  Print{slipLines.length ? ` (${slipLines.length})` : ""}
+                </Btn>
                 {mode === "counter" && (
                   <Btn size="lg" icon="clock" disabled={busy || !filledLines.length} onClick={() => holdNow()} className="uppercase" title="Park this bill and start the next customer's">
                     Hold
