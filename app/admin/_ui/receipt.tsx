@@ -96,7 +96,6 @@ export function Receipt({ b: bill, shop, details, fmt = DEFAULT_FORMAT, showLoya
     address, tax or totals. For the kitchen, or to note what was ordered under a name. */
 export function Slip({ shop, logo, name, phone, items, fmt = DEFAULT_FORMAT }: { shop: string; logo?: string; name: string; phone: string; items: { name: string; qty: number; price: number }[]; fmt?: PrintFormat }) {
   const roll = fmt.kind === "thermal" ? fmt.roll : 3;
-  const who = [name.trim(), phone.trim()].filter(Boolean);
   return (
     <>
       <style>{pageCss({ kind: "thermal", roll })}</style>
@@ -114,17 +113,30 @@ export function Slip({ shop, logo, name, phone, items, fmt = DEFAULT_FORMAT }: {
             <h1>{shop}</h1>
           </>
         )}
-        {who.length > 0 && (
+        <hr />
+        <p className="c" style={{ fontWeight: 700, letterSpacing: "0.04em" }}>ORDER SLIP</p>
+        {(name.trim() || phone.trim()) && (
           <>
             <hr />
-            {who.map((w, i) => <div key={i}>{w}</div>)}
+            {name.trim() && (
+              <div className="row">
+                <span>Customer</span>
+                <b>{name.trim()}</b>
+              </div>
+            )}
+            {phone.trim() && (
+              <div className="row">
+                <span>Phone</span>
+                <b>{phone.trim()}</b>
+              </div>
+            )}
           </>
         )}
         <hr />
         {items.map((i, k) => (
           <div className="row" key={k}>
-            <span>{i.qty > 1 ? `${i.qty} × ` : ""}{i.name}</span>
-            <span>{rupee(i.qty * i.price)}</span>
+            <span>{i.qty > 1 ? `${i.qty} x ` : ""}{i.name}</span>
+            <b>{rupee(i.qty * i.price)}</b>
           </div>
         ))}
         <hr />
