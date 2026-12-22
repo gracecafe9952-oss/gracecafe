@@ -34,7 +34,7 @@ export default function HeldPage() {
   const printSlip = (h: HeldBill) => {
     const picked = linesOf(h).filter((_, k) => (ticked[h.id] ?? []).includes(k));
     if (!picked.length) return;
-    print(<Slip shop={s.settings.shopName} logo={s.settings.logoUrl} name={h.customerName} phone={h.customerPhone} items={picked.map((l) => ({ name: (l.name ?? "").trim() || "Item", qty: l.qty ?? 1, price: Number(l.price) || 0 }))} fmt={parseFormat(s.settings.printFormat)} />);
+    print(<Slip shop={s.settings.shopName} details={s.settings} name={h.customerName} phone={h.customerPhone} items={picked.map((l) => ({ name: (l.name ?? "").trim() || "Item", qty: l.qty ?? 1 }))} fmt={parseFormat(s.settings.printFormat)} />);
   };
 
   const drop = async (h: HeldBill) => {
@@ -109,7 +109,7 @@ export default function HeldPage() {
                           className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-slate-800"
                           checked={picks.includes(k)}
                           onChange={(e) => setTicked((t) => ({ ...t, [h.id]: e.target.checked ? [...(t[h.id] ?? []), k] : (t[h.id] ?? []).filter((x) => x !== k) }))}
-                          aria-label="Tick to print this item on a slip"
+                          aria-label="Tick to put this item on the order slip"
                         />
                         <span className="min-w-0">
                           <b>{l.qty ?? 1}×</b> {l.name}
@@ -121,8 +121,8 @@ export default function HeldPage() {
                 </ul>
 
                 <div className={cx("mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3")}>
-                  <Btn kind="soft" icon="print" disabled={!picks.length} onClick={() => printSlip(h)} title="Tick items, then print a quick slip of just those: no invoice number">
-                    Print{picks.length ? ` (${picks.length})` : ""}
+                  <Btn kind="soft" icon="print" disabled={!picks.length} onClick={() => printSlip(h)} title="Tick items, then print an order slip of just those (not a bill)">
+                    Order slip{picks.length ? ` (${picks.length})` : ""}
                   </Btn>
                   <Btn kind="plain" icon="trash" className="text-red-600 hover:bg-red-50" onClick={() => drop(h)}>
                     Delete

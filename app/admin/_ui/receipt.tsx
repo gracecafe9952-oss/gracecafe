@@ -92,10 +92,13 @@ export function Receipt({ b: bill, shop, details, fmt = DEFAULT_FORMAT, showLoya
   );
 }
 
-/** A quick slip: the logo, who it's for and the ticked items with their prices. Not a bill: no invoice number, date,
-    address, tax or totals. For the kitchen, or to note what was ordered under a name. */
-export function Slip({ shop, logo, name, phone, items, fmt = DEFAULT_FORMAT }: { shop: string; logo?: string; name: string; phone: string; items: { name: string; qty: number; price: number }[]; fmt?: PrintFormat }) {
+/** The quick order slip: laid out like the thermal bill (logo, shop address and contact, date, customer, items) but
+    with no invoice number, prices, totals or thank-you line. It is not a bill: for the kitchen, or to note what was
+    ordered under a name. */
+export function Slip({ shop, details, name, phone, items, fmt = DEFAULT_FORMAT }: { shop: string; details?: ShopDetails; name: string; phone: string; items: { name: string; qty: number }[]; fmt?: PrintFormat }) {
   const roll = fmt.kind === "thermal" ? fmt.roll : 3;
+  const logo = details?.logoUrl;
+  const who = [name.trim(), phone.trim()].filter(Boolean).join(" · ");
   return (
     <>
       <style>{pageCss({ kind: "thermal", roll })}</style>
@@ -113,30 +116,19 @@ export function Slip({ shop, logo, name, phone, items, fmt = DEFAULT_FORMAT }: {
             <h1>{shop}</h1>
           </>
         )}
+        {headerLines(details).map((l, i) => <p className="c" key={i}>{l}</p>)}
         <hr />
-        <p className="c" style={{ fontWeight: 700, letterSpacing: "0.04em" }}>ORDER SLIP</p>
-        {(name.trim() || phone.trim()) && (
-          <>
-            <hr />
-            {name.trim() && (
-              <div className="row">
-                <span>Customer</span>
-                <b>{name.trim()}</b>
-              </div>
-            )}
-            {phone.trim() && (
-              <div className="row">
-                <span>Phone</span>
-                <b>{phone.trim()}</b>
-              </div>
-            )}
-          </>
-        )}
+        <div>{fmtDateTime(Date.now())}</div>
+        <div>Order slip</div>
+        {who && <div>{who}</div>}
         <hr />
         {items.map((i, k) => (
-          <div className="row" key={k}>
-            <span>{i.qty > 1 ? `${i.qty} x ` : ""}{i.name}</span>
-            <b>{rupee(i.qty * i.price)}</b>
+          <div key={k}>
+            <div>{i.name}</div>
+            <div className="row">
+              <span>Qty</span>
+              <span>{i.qty}</span>
+            </div>
           </div>
         ))}
         <hr />

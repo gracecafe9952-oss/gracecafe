@@ -273,7 +273,7 @@ export default function BillingPage({ sessionId, resumeId }: { sessionId?: strin
   const slipLines = filledLines.filter((l) => ticked.includes(l.key));
   const printSlip = () => {
     if (!slipLines.length) return;
-    print(<Slip shop={shop} logo={s.settings.logoUrl} name={name} phone={phone} items={slipLines.map((l) => ({ name: l.name.trim() || "Item", qty: l.qty, price: Number(l.price) || 0 }))} fmt={parseFormat(s.settings.printFormat)} />);
+    print(<Slip shop={shop} details={s.settings} name={name} phone={phone} items={slipLines.map((l) => ({ name: l.name.trim() || "Item", qty: l.qty }))} fmt={parseFormat(s.settings.printFormat)} />);
   };
   const holdNow = async (): Promise<boolean> => {
     if (!filledLines.length || busy) return false;
@@ -507,8 +507,8 @@ export default function BillingPage({ sessionId, resumeId }: { sessionId?: strin
                     className="h-5 w-5 shrink-0 cursor-pointer accent-slate-800"
                     checked={ticked.includes(l.key)}
                     onChange={(e) => setTicked((t) => (e.target.checked ? [...t, l.key] : t.filter((k) => k !== l.key)))}
-                    aria-label="Tick to print this item on a slip"
-                    title="Tick to include on the printed slip"
+                    aria-label="Tick to put this item on the order slip"
+                    title="Tick to put this item on the order slip"
                   />
                   <input
                     className="h-10 min-w-[180px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-[14px] outline-none transition placeholder:text-slate-400 sm:min-w-0 focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
@@ -862,8 +862,8 @@ export default function BillingPage({ sessionId, resumeId }: { sessionId?: strin
 
             <div className="space-y-2">
               <div className={cx("grid gap-2", mode === "counter" ? "grid-cols-[auto_auto_1fr]" : "grid-cols-[auto_1fr]")}>
-                <Btn size="lg" icon="print" disabled={!slipLines.length} onClick={printSlip} className="uppercase" title="Tick items, then print a quick slip of just those: no invoice number">
-                  Print{slipLines.length ? ` (${slipLines.length})` : ""}
+                <Btn size="lg" icon="print" disabled={!slipLines.length} onClick={printSlip} className="uppercase" title="Tick items, then print an order slip of just those (not a bill)">
+                  Order slip{slipLines.length ? ` (${slipLines.length})` : ""}
                 </Btn>
                 {mode === "counter" && (
                   <Btn size="lg" icon="clock" disabled={busy || !filledLines.length} onClick={() => holdNow()} className="uppercase" title="Park this bill and start the next customer's">
