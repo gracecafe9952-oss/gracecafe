@@ -367,7 +367,10 @@ export function AdminProvider({ initial, role, children }: { initial: AdminState
         if (area && rc && m) {
           const was = area.getAttribute("style");
           area.style.cssText = "display:block;position:absolute;visibility:hidden;left:-9999px;top:0";
-          const mm = Math.ceil((rc.getBoundingClientRect().height * 25.4) / 96) + 1;
+          /* Never shorter than the roll is wide (+ a little): a short slip would otherwise make a page wider than it
+             is tall, which Chrome and the printer driver treat as landscape and print sideways (and Chrome then
+             remembers landscape for the next bill). */
+          const mm = Math.max(Math.ceil((rc.getBoundingClientRect().height * 25.4) / 96) + 1, Number(m[1]) + 10);
           if (was === null) area.removeAttribute("style");
           else area.setAttribute("style", was);
           /* Kept in the page (not removed after printing): Chrome re-lays-out the preview every time a print
